@@ -1,0 +1,5 @@
+const test=require('node:test'),a=require('node:assert/strict'),{samples,make,parse}=require('./core.js');
+test('English sample extracts details and has a Chinese counterpart',()=>{const x=make(samples.export.raw,'en'),y=make(samples.export.raw,'zh');a.equal(x.data.steps.length,3);a.equal(x.sample,true);a.match(y.data.title,/重复表头/);a.match(y.data.actual,/两行/);});
+test('Chinese sample extracts details and has an English counterpart',()=>{a.match(make(samples.theme.raw,'en').data.title,/disappears/);a.match(make(samples.theme.raw,'zh').data.env,/iOS 18/);});
+test('custom text is not translated or invented',()=>{const s='## Title\nExport button hidden\n\n**Steps to reproduce:**\n- Open reports\n2. Click Export\n\nActual: Blank page';const x=make(s,'zh');a.equal(x.sample,false);a.equal(x.data.title,'Export button hidden');a.deepEqual(x.data.steps,['Open reports','Click Export']);a.equal(x.data.expected,'');a.equal(x.data.actual,'Blank page');});
+test('free text and unknown headings are retained',()=>{a.deepEqual(parse('Random problem\n## Notes\nContext A').notes,['## Notes','Context A']);});

@@ -1,0 +1,26 @@
+(() => {
+  const samples={
+    export:{raw:'Title: CSV export duplicates header rows\n\nSteps to reproduce:\n1. Open the Reports page.\n2. Apply the Last 7 days filter.\n3. Export CSV twice.\n\nExpected: Each CSV has one header row.\nActual: The second export contains two header rows.\nEnvironment: App 2.3.0, Chrome 131, macOS 15.',zh:{title:'CSV 导出出现重复表头',steps:['打开报表页面。','应用「最近 7 天」筛选条件。','连续导出两次 CSV。'],expected:'每份 CSV 只有一行表头。',actual:'第二次导出的 CSV 有两行表头。',env:'应用 2.3.0，Chrome 131，macOS 15。'}},
+    theme:{raw:'标题：移动端切换主题后按钮消失\n\n复现步骤：\n1. 在手机上打开设置页。\n2. 将主题从浅色改为深色。\n3. 返回首页。\n\n预期：保存按钮仍然可见。\n实际：保存按钮不可见，刷新页面才恢复。\n环境：应用 1.8.2，Safari，iOS 18。',en:{title:'Save button disappears after switching theme on mobile',steps:['Open Settings on a phone.','Switch the theme from light to dark.','Return to the home page.'],expected:'The Save button remains visible.',actual:'The Save button disappears and returns only after a reload.',env:'App 1.8.2, Safari, iOS 18.'}}
+  };
+  const fields={title:'title|bug title|标题|问题标题',steps:'steps to reproduce|reproduction steps|steps|how to reproduce|复现步骤|重现步骤',expected:'expected behavior|expected result|expected|预期行为|预期结果|预期',actual:'actual behavior|actual result|actual|observed behavior|实际行为|实际结果|实际',env:'environment|system information|environment details|环境信息|环境'};
+  const headings=Object.entries(fields).map(([k,v])=>[k,new RegExp('^(?:#{1,6}\\s*)?(?:\\*\\*)?(?:'+v+')(?:\\*\\*)?\\s*(?:[:：]\\s*(?:\\*\\*)?(.*))?$','i')]);
+  function parse(raw){
+    const found={title:[],steps:[],expected:[],actual:[],env:[]},notes=[];let field='';
+    for(const original of raw.split(/\r?\n/)){
+      const line=original.trim();if(!line)continue;
+      const h=headings.map(([k,re])=>[k,line.match(re)]).find(([,m])=>m);
+      if(h){field=h[0];if(h[1][1])found[field].push(h[1][1]);continue;}
+      if(/^#{1,6}\s/.test(line))field='';
+      if(field)found[field].push(line);else notes.push(line);
+    }
+    const compact=k=>found[k].join(' ');
+    return {title:compact('title')||notes[0]?.replace(/^#+\s*/, '').slice(0,140)||'',steps:found.steps.map(x=>x.replace(/^(?:[-*•]\s+|\d+[.)、]\s*)/,'')),expected:compact('expected'),actual:compact('actual'),env:compact('env'),notes:notes.slice(found.title.length?0:1)};
+  }
+  function make(raw,lang){
+    const normalized=raw.trim().replace(/\r\n/g,'\n');const data=parse(normalized);
+    const sample=Object.values(samples).find(x=>x.raw===normalized);
+    return {data:sample?.[lang]?{...data,...sample[lang]}:data, sample:!!sample};
+  }
+  const api={samples,parse,make};if(typeof module!=='undefined')module.exports=api;else window.IssueRelay=api;
+})();
