@@ -297,3 +297,25 @@ test('nested markers and continuation fences use their enclosing item boundary',
   a.equal(standalone.actual, '');
   a.equal(standalone.steps[1], '~~~sh\n2. Verify\nActual: literal');
 });
+
+test('list indentation removal preserves literal recipe tabs in bilingual exports', async () => {
+  const { elements, exports } = loadApp();
+  const report = [
+    'Steps:', '10. ~~~make', '    all:', '    \techo ok', '\t\techo done', '\t~~~',
+    '11. Verify', 'Actual: failed', '## Notes', '- ```make', '  \techo note', '  \t```', 'Environment: Chrome'
+  ].join('\n');
+  const data = parse(report);
+  a.deepEqual(data.steps, ['~~~make\nall:\n\techo ok\n\techo done\n~~~', 'Verify']);
+  a.equal(data.env, 'Chrome');
+  elements.report.value = report;
+  elements.triage.onclick();
+  for (const lang of ['zh', 'en']) {
+    elements[lang + 'Tab'].onclick();
+    await elements.copy.onclick();
+    elements.download.onclick();
+    const markdown = await exports.download.text();
+    a.equal(markdown, exports.copied);
+    a.ok(markdown.includes('   \techo ok\n   \techo done\n   ~~~\n2. Verify'));
+    a.ok(markdown.includes('- ```make\n  \techo note\n    ```'));
+  }
+});

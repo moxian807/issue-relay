@@ -11,41 +11,58 @@
     env: 'environment|system information|environment details|browser, version, and OS|环境信息|环境|浏览器、版本和操作系统'
   };
   const headings=Object.entries(fields).map(([k,v])=>[k,new RegExp('^(?:#{1,6}\\s*)?(?:\\*\\*)?(?:'+v+')(?:\\*\\*)?\\s*(?:[:：]\\s*(?:\\*\\*)?(.*))?$','i')]);
-  function columnWidth(prefix) {
-    let column = 0;
-    for (const char of prefix) {
-      column += char === '\t' ? 4 - column % 4 : 1;
-    }
-    return column;
+  function nextColumn(column, char) {
+    return column + (char === '\t' ? 4 - column % 4 : 1);
   }
 
-  // A tab can cross the item boundary. Preserve any columns beyond it.
+  function columnWidth(prefix, start = 0) {
+    let column = start;
+    for (const char of prefix) column = nextColumn(column, char);
+    return column - start;
+  }
+
+  // Consume only the list indentation. A tab crossing its edge leaves partial spaces.
   function relativeLine(line, indent) {
     if (!indent) return line;
-    const whitespace = line.match(/^[ \t]*/)[0];
-    if (whitespace.length === line.length) return '';
-    const remaining = columnWidth(whitespace) - indent;
-    if (remaining < 0) return null;
-    return ' '.repeat(remaining) + line.slice(whitespace.length);
+    let column = 0;
+    let index = 0;
+    while (column < indent && index < line.length) {
+      const char = line[index++];
+      if (char !== ' ' && char !== '\t') return null;
+      column = nextColumn(column, char);
+    }
+    if (column < indent) return '';
+    return ' '.repeat(column - indent) + line.slice(index);
   }
 
   function readFence(lines, start, content, first, indent, listOutput) {
-    const opening = first.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-    if (!opening || (opening[1][0] === '`' && opening[2].includes('`'))) return null;
+    const opening = first.match(/^([ \t]*)(`{3,}|~{3,})(.*)$/);
+    if (!opening) return null;
+    const openingIndent = columnWidth(opening[1], indent);
+    if (openingIndent > 3) return null;
+    const marker = opening[2];
+    if (marker[0] === '`' && opening[3].includes('`')) return null;
 
     // Steps and notes get fresh list markers on export. Keep only code indentation.
-    const block = [listOutput ? first : content];
+    // Re-numbering changes tab stops. Normalize only the fence delimiters.
+    const opener = ' '.repeat(openingIndent) + first.slice(opening[1].length);
+    const block = [listOutput ? opener : content];
     let end = start;
     while (end + 1 < lines.length) {
       const original = lines[end + 1];
       const continuation = relativeLine(original, indent);
-      const closing = (continuation ?? original).match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
-      const closed = closing && closing[1].startsWith(opening[1]);
+      const closing = (continuation ?? original).match(/^([ \t]*)(`{3,}|~{3,})[ \t]*$/);
+      const closingIndent = closing && columnWidth(closing[1], continuation === null ? 0 : indent);
+      const closed = closing && closing[2].startsWith(marker) && closingIndent <= 3;
       // Accept an explicit closer, but leave an outdented sibling or field for parse().
       if (continuation === null && !closed) break;
       end++;
-      block.push(listOutput ? (continuation ?? original) : original);
-      if (closed) break;
+      if (closed) {
+        const closer = ' '.repeat(closingIndent) + (continuation ?? original).slice(closing[1].length);
+        block.push(listOutput ? closer : original);
+        break;
+      }
+      block.push(listOutput ? continuation : original);
     }
     return { text: block.join('\n'), end };
   }
