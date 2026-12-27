@@ -74,7 +74,7 @@
     let itemIndent = 0;
     let hasLeadingText = false;
     // Pasted reports can have a common margin. Remove it before testing code indentation.
-    let lines = raw.trimEnd().replace(/^(?:[ \t]*\r?\n)+/, '').split(/\r?\n/);
+    let lines = raw.trimEnd().replace(/^\s*\n/, '').split(/\r?\n/);
     let margin = Infinity;
     for (const line of lines) {
       if (/^[ \t]*$/.test(line)) continue;
@@ -84,6 +84,8 @@
     if (margin >= 4 && Number.isFinite(margin)) {
       lines = lines.map(line => relativeLine(line, margin));
     }
+    // Restore first-line trimming after measuring the shared margin.
+    lines[0] = lines[0].trimStart();
     for (let index = 0; index < lines.length; index++) {
       const original = lines[index];
       const line = original.trim();

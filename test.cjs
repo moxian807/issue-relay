@@ -371,3 +371,19 @@ test('a shared report margin preserves real labels and extra code indentation', 
     a.ok(exports.copied.includes('## Expected behavior\nOK\n\n## Actual behavior\nError\n\n    Environment: literal\n\n## Environment\nLinux'));
   }
 });
+
+test('leading Unicode whitespace preserves the first title and shared margin', () => {
+  const data = parse('\u3000\r\n\u00a0\r\n    导出失败\r\n    实际：空白\r\n    环境：Chrome');
+  a.equal(data.title, '导出失败');
+  a.deepEqual(data.notes, []);
+  a.equal(data.actual, '空白');
+  a.equal(data.env, 'Chrome');
+});
+
+test('a lightly indented leading fence aligns with the exported note body and closer', async () => {
+  const { elements, exports } = loadApp();
+  elements.report.value = '  ~~~sh\necho ok\n~~~\nActual: failed';
+  elements.triage.onclick();
+  await elements.copy.onclick();
+  a.ok(exports.copied.includes('- ~~~sh\n  echo ok\n  ~~~\n\n## Follow-up questions'));
+});
