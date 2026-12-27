@@ -176,3 +176,46 @@ test('standalone code stays in notes and code in steps stays together', () => {
   a.deepEqual(data.steps, [block]);
   a.equal(data.actual, 'timeout');
 });
+
+test('fences after inline labels protect log text and release later fields', () => {
+  for (const [label, fence] of [['Actual: ', '```'], ['**实际行为：** ', '~~~~']]) {
+    const block = fence + 'text\nExpected: A log line\n### 标题\n' + fence;
+    const data = parse(label + block + '\nEnvironment: Chrome');
+    a.equal(data.actual, block);
+    a.equal(data.expected, '');
+    a.equal(data.title, '');
+    a.equal(data.env, 'Chrome');
+  }
+});
+
+test('list fences remove only the list indentation and preserve later steps', () => {
+  const data = parse('Steps:\n1. ```sh\n   echo ok\n   ```\n2. Verify\nActual: failed\nEnvironment: Chrome');
+  a.deepEqual(data.steps, ['```sh\necho ok\n```', 'Verify']);
+  a.equal(data.actual, 'failed');
+  a.equal(data.env, 'Chrome');
+  const bullet = parse('复现步骤：- ~~~~sh\n    echo ok\n  ~~~\n  环境：日志\n  ~~~~~\n- 验证\n环境：Linux');
+  a.deepEqual(bullet.steps, ['~~~~sh\n  echo ok\n~~~\n环境：日志\n~~~~~', '验证']);
+  a.equal(bullet.env, 'Linux');
+});
+
+test('copy and download indent fenced step and note continuations in both languages', async () => {
+  const { elements, exports } = loadApp();
+  const steps = Array.from({ length: 9 }, (_, i) => (i + 1) + '. Open');
+  elements.report.value = [
+    'Title: Export', 'Steps:', ...steps, '10. ```sh', '    echo ok', '      echo nested',
+    '    ```', '11. Verify', 'Actual: failed', 'Environment: Chrome', '## Notes',
+    '- ~~~~text', '  Expected: literal', '  ~~~~', 'More context'
+  ].join('\n');
+  elements.triage.onclick();
+  for (const lang of ['en', 'zh']) {
+    elements[lang + 'Tab'].onclick();
+    await elements.copy.onclick();
+    elements.download.onclick();
+    const markdown = await exports.download.text();
+    a.equal(markdown, exports.copied);
+    const expected = lang === 'en' ? 'Expected behavior' : '预期行为';
+    const questions = lang === 'en' ? 'Follow-up questions' : '建议追问';
+    a.ok(markdown.includes('10. ```sh\n    echo ok\n      echo nested\n    ```\n11. Verify\n\n## ' + expected));
+    a.ok(markdown.includes('- ~~~~text\n  Expected: literal\n  ~~~~\n- More context\n\n## ' + questions));
+  }
+});

@@ -25,7 +25,14 @@
     const rows=vals.map((v,i)=>[t.fields[i],v.length?v:t.none,i===1]).filter((_,i)=>i!==5||d.notes.length);
     rows.push([t.fields[6],missing.length?missing:t.done]);
     rows.forEach(([name,val,ordered])=>section(name,val,ordered));
-    markdown=rows.map(([name,val,ordered])=>'## '+name+'\n'+(Array.isArray(val)?val.map((v,i)=>(ordered?(i+1)+'. ':'- ')+v).join('\n'):val)).join('\n\n')+'\n';
+    markdown = rows.map(([name, value, ordered]) => {
+      const body = Array.isArray(value) ? value.map((item, index) => {
+        const prefix = ordered ? (index + 1) + '. ' : '- ';
+        const indent = ' '.repeat(prefix.length);
+        return prefix + item.replaceAll('\n', '\n' + indent);
+      }).join('\n') : value;
+      return '## ' + name + '\n' + body;
+    }).join('\n\n') + '\n';
   }
   function sync(){document.documentElement.lang=ui==='zh'?'zh-Hans':'en';const t=locale[ui];ids.forEach(id=>$(id).textContent=t[id]);$('report').placeholder=t.placeholder;$('lang').textContent=ui==='en'?'中文':'English';$('lang').setAttribute('aria-label',ui==='en'?'Switch to Chinese':'切换为英文');$('status').textContent='';render();}
   function generate(){source=$('report').value.trim();$('status').textContent=source?'':locale[ui].missingInput;render();}

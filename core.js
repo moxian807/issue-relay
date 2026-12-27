@@ -11,6 +11,26 @@
     env: 'environment|system information|environment details|browser, version, and OS|环境信息|环境|浏览器、版本和操作系统'
   };
   const headings=Object.entries(fields).map(([k,v])=>[k,new RegExp('^(?:#{1,6}\\s*)?(?:\\*\\*)?(?:'+v+')(?:\\*\\*)?\\s*(?:[:：]\\s*(?:\\*\\*)?(.*))?$','i')]);
+  function readFence(lines, start, content, listOutput) {
+    const prefix = content.match(/^ {0,3}(?:[-*+•]|\d+[.)、])[ \t]+/)?.[0] || '';
+    const first = content.slice(prefix.length);
+    const opening = first.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (!opening || (opening[1][0] === '`' && opening[2].includes('`'))) return null;
+
+    // Steps and notes get fresh list markers on export. Keep only code indentation.
+    const indent = ' '.repeat(prefix.length);
+    const block = [listOutput ? first : content];
+    let end = start;
+    while (end + 1 < lines.length) {
+      const original = lines[++end];
+      const continuation = original.startsWith(indent) ? original.slice(indent.length) : original;
+      block.push(listOutput ? continuation : original);
+      const closing = continuation.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+      if (closing && closing[1].startsWith(opening[1])) break;
+    }
+    return { text: block.join('\n'), end };
+  }
+
   function parse(raw){
     const found={title:[],steps:[],expected:[],actual:[],env:[]},notes=[];
     const formFields = new Set();
@@ -19,32 +39,31 @@
     const lines = raw.trim().split(/\r?\n/);
     for (let index = 0; index < lines.length; index++) {
       const original = lines[index];
-      // Keep a fenced block as one value, including headings and blank lines.
-      const opening = original.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
-      if (opening && (opening[1][0] === '~' || !opening[2].includes('`'))) {
-        const marker = opening[1];
-        const start = index;
-        while (index + 1 < lines.length) {
-          index++;
-          const closing = lines[index].match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
-          if (closing && closing[1].startsWith(marker)) break;
-        }
-        const target = field ? found[field] : notes;
-        target.push(lines.slice(start, index + 1).join('\n'));
-        continue;
-      }
       const line = original.trim();
       const multiline = field === 'actual' || field === 'expected' || field === 'env';
       if (!line) {
         if (multiline && found[field].length) found[field].push('');
         continue;
       }
-      const h=headings.map(([k,re])=>[k,line.match(re)]).find(([,m])=>m);
-      if (h) {
-        field = h[0];
-        const value = h[1][1]?.trim();
-        if (value) found[field].push(value);
-        else if (/^###\s/.test(line)) formFields.add(field);
+      const heading = headings.map(([key, re]) => [key, line.match(re)]).find(([, match]) => match);
+      let content = original;
+      if (heading) {
+        field = heading[0];
+        content = heading[1][1]?.trim();
+        if (!content) {
+          if (/^###\s/.test(line)) formFields.add(field);
+          continue;
+        }
+      }
+      const block = readFence(lines, index, content, !field || field === 'steps');
+      if (block) {
+        const target = field ? found[field] : notes;
+        target.push(block.text);
+        index = block.end;
+        continue;
+      }
+      if (heading) {
+        found[field].push(content);
         continue;
       }
       if(/^#{1,6}\s/.test(line))field='';
