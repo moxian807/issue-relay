@@ -82,6 +82,11 @@
         if (multiline && found[field].length) found[field].push('');
         continue;
       }
+      // Check indentation before matching trimmed labels or Markdown headings.
+      if (multiline && columnWidth(original.match(/^[ \t]*/)[0]) >= itemIndent + 4) {
+        found[field].push(original);
+        continue;
+      }
       const heading = headings.map(([key, re]) => [key, line.match(re)]).find(([, match]) => match);
       let content = original;
       if (heading) {

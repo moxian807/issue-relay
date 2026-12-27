@@ -319,3 +319,37 @@ test('list indentation removal preserves literal recipe tabs in bilingual export
     a.ok(markdown.includes('- ```make\n  \techo note\n    ```'));
   }
 });
+
+test('indented log fields stay in actual behavior until the next form heading', () => {
+  const log = '    Expected: example log\n    Environment: literal value';
+  const report = ['### What happened?', '', log, '', '### Browser, version, and OS', 'Chrome 131 on Windows 11.'].join('\n');
+  a.deepEqual(parse(report), {
+    title: '', steps: [], expected: '', actual: log, env: 'Chrome 131 on Windows 11.', notes: []
+  });
+});
+
+test('tab-indented code stays literal and lightly indented bilingual fields resume', () => {
+  const log = '\t预期：日志\n \t### Environment\n\n   \t标题：原文';
+  const report = ['### 发生了什么？', '', log, '   预期：成功', '  Environment: Chrome'].join('\n');
+  a.deepEqual(parse(report), {
+    title: '', steps: [], expected: '成功', actual: log, env: 'Chrome', notes: []
+  });
+});
+
+test('both Markdown exports preserve indented logs without filling missing fields', async () => {
+  const { elements, exports } = loadApp();
+  const log = '    Expected: example log\n\t环境：日志';
+  elements.report.value = '### What happened?\n\n' + log + '\n\n### Browser, version, and OS\nChrome';
+  elements.triage.onclick();
+  for (const lang of ['en', 'zh']) {
+    elements[lang + 'Tab'].onclick();
+    await elements.copy.onclick();
+    elements.download.onclick();
+    const markdown = await exports.download.text();
+    a.equal(markdown, exports.copied);
+    const expected = lang === 'en' ? 'Expected behavior\nNot provided' : '预期行为\n未提供';
+    const actual = lang === 'en' ? 'Actual behavior' : '实际行为';
+    const env = lang === 'en' ? 'Environment' : '环境';
+    a.ok(markdown.includes('## ' + expected + '\n\n## ' + actual + '\n' + log + '\n\n## ' + env + '\nChrome\n'));
+  }
+});
