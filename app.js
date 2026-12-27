@@ -1,8 +1,8 @@
 (() => {
   const $=id=>document.getElementById(id), {samples,make}=window.IssueRelay;
   const locale={
-    en:{badge:'LOCAL PROTOTYPE',eyebrow:'GITHUB ISSUE TRIAGE',headline:'Turn bug reports into clear next steps.',intro:'Paste a report, extract the details a maintainer needs, and review the draft before it goes anywhere.',inputTitle:'Issue report',inputHint:'Paste Markdown or plain text',sampleLabel:'Try a sample report',load:'Load sample',clear:'Clear',reportLabel:'Report text',privacy:'Text stays in this tab. Nothing is sent.',triage:'Generate draft',outputTitle:'Maintainer review',scopeTitle:'How this prototype works',scope:'The two built-in examples include curated translations. Pasted reports use local, rule-based extraction: headings and follow-up questions switch languages, but your source text is preserved. A Grok API integration would be a separate next step; this demo does not call Grok or post to GitHub.',foot:'Bilingual workflow demo',copy:'Copy Markdown',download:'Download',empty:'Load an example or paste a report to generate a review draft.',placeholder:'Title: …\nSteps to reproduce: …\nExpected: …\nActual: …\nEnvironment: …',copied:'Markdown copied.',noClipboard:'Clipboard unavailable. Use Download instead.',saved:'Markdown downloaded.',missingInput:'Paste a report first.'},
-    zh:{badge:'本地原型',eyebrow:'GITHUB ISSUE 整理',headline:'把问题报告变成清晰的下一步。',intro:'粘贴报告，提取维护者需要的信息，再人工审阅草稿。工具不会自动发送任何内容。',inputTitle:'问题报告',inputHint:'支持 Markdown 或纯文本',sampleLabel:'试用示例报告',load:'载入示例',clear:'清空',reportLabel:'报告正文',privacy:'内容只留在当前标签页，不会发送。',triage:'生成草稿',outputTitle:'维护者审阅',scopeTitle:'这个原型如何工作',scope:'两个内置示例带有预写译文。粘贴新报告时，工具按规则在本地提取内容：栏目和追问可切换语言，但正文保留原文。接入 Grok API 是后续方向；当前不会调用 Grok，也不会向 GitHub 发帖。',foot:'中英双语流程演示',copy:'复制 Markdown',download:'下载',empty:'载入示例或粘贴报告以生成审阅草稿。',placeholder:'标题：…\n复现步骤：…\n预期：…\n实际：…\n环境：…',copied:'已复制 Markdown。',noClipboard:'无法访问剪贴板，请使用下载。',saved:'已下载 Markdown。',missingInput:'请先粘贴报告。'}
+    en:{badge:'LOCAL PROTOTYPE',eyebrow:'GITHUB ISSUE TRIAGE',headline:'Turn bug reports into clear next steps.',intro:'Paste a report, extract the details a maintainer needs, and review the draft before it goes anywhere.',inputTitle:'Issue report',inputHint:'Paste Markdown or plain text',sampleLabel:'Try a sample report',load:'Load sample',clear:'Clear',reportLabel:'Report text',privacy:'Text stays in this tab. Nothing is sent.',triage:'Generate draft',outputTitle:'Maintainer review',scopeTitle:'How this prototype works',scope:'The two built-in examples include curated translations. Pasted reports use local, rule-based extraction: headings and follow-up questions switch languages, but your source text is preserved. A Grok API integration would be a separate next step; this demo does not call Grok or post to GitHub.',foot:'Bilingual workflow demo',copy:'Copy Markdown',download:'Download',empty:'Load an example or paste a report to generate a review draft.',placeholder:'Title: … (or use the first line)\nSteps to reproduce: …\nExpected: …\nActual: …\nEnvironment: …',copied:'Markdown copied.',noClipboard:'Clipboard unavailable. Use Download instead.',saved:'Markdown downloaded.',missingInput:'Paste a report first.'},
+    zh:{badge:'本地原型',eyebrow:'GITHUB ISSUE 整理',headline:'把问题报告变成清晰的下一步。',intro:'粘贴报告，提取维护者需要的信息，再人工审阅草稿。工具不会自动发送任何内容。',inputTitle:'问题报告',inputHint:'支持 Markdown 或纯文本',sampleLabel:'试用示例报告',load:'载入示例',clear:'清空',reportLabel:'报告正文',privacy:'内容只留在当前标签页，不会发送。',triage:'生成草稿',outputTitle:'维护者审阅',scopeTitle:'这个原型如何工作',scope:'两个内置示例带有预写译文。粘贴新报告时，工具按规则在本地提取内容：栏目和追问可切换语言，但正文保留原文。接入 Grok API 是后续方向；当前不会调用 Grok，也不会向 GitHub 发帖。',foot:'中英双语流程演示',copy:'复制 Markdown',download:'下载',empty:'载入示例或粘贴报告以生成审阅草稿。',placeholder:'标题：…（也可写在首行）\n复现步骤：…\n预期：…\n实际：…\n环境：…',copied:'已复制 Markdown。',noClipboard:'无法访问剪贴板，请使用下载。',saved:'已下载 Markdown。',missingInput:'请先粘贴报告。'}
   };
   const out={
     en:{sample:'BILINGUAL SAMPLE',local:'LOCAL EXTRACTION',ready:'Curated translation for this sample.',original:'Report details stay in their original language.',none:'Not provided',fields:['Issue summary','Steps to reproduce','Expected behavior','Actual behavior','Environment','Source notes','Follow-up questions'],questions:['What short title captures the problem?','What exact steps reproduce the issue?','What did you expect to happen?','What actually happened?','Which app, version, and device were used?'],done:'No missing core fields detected. Check the details before posting.'},
@@ -25,15 +25,22 @@
     const rows=vals.map((v,i)=>[t.fields[i],v.length?v:t.none,i===1]).filter((_,i)=>i!==5||d.notes.length);
     rows.push([t.fields[6],missing.length?missing:t.done]);
     rows.forEach(([name,val,ordered])=>section(name,val,ordered));
-    markdown=rows.map(([name,val,ordered])=>'## '+name+'\n'+(Array.isArray(val)?val.map((v,i)=>(ordered?(i+1)+'. ':'- ')+v).join('\n'):val)).join('\n\n')+'\n';
+    markdown = rows.map(([name, value, ordered]) => {
+      const body = Array.isArray(value) ? value.map((item, index) => {
+        const prefix = ordered ? (index + 1) + '. ' : '- ';
+        const indent = ' '.repeat(prefix.length);
+        return prefix + item.replaceAll('\n', '\n' + indent);
+      }).join('\n') : value;
+      return '## ' + name + '\n' + body;
+    }).join('\n\n') + '\n';
   }
   function sync(){document.documentElement.lang=ui==='zh'?'zh-Hans':'en';const t=locale[ui];ids.forEach(id=>$(id).textContent=t[id]);$('report').placeholder=t.placeholder;$('lang').textContent=ui==='en'?'中文':'English';$('lang').setAttribute('aria-label',ui==='en'?'Switch to Chinese':'切换为英文');$('status').textContent='';render();}
-  function generate(){source=$('report').value.trim();$('status').textContent=source?'':locale[ui].missingInput;render();}
+  function generate(){source=$('report').value.trimEnd();$('status').textContent=source?'':locale[ui].missingInput;render();}
   function loadExample(){ $('report').value=samples[$('sample').value].raw;generate();}
   $('lang').onclick=()=>{ui=ui==='en'?'zh':'en';output=ui;sync();};
   $('load').onclick=loadExample;$('triage').onclick=generate;
   $('clear').onclick=()=>{$('report').value='';source='';$('status').textContent='';render();$('report').focus();};
-  $('report').addEventListener('input',()=>{if(source&&source!==$('report').value.trim()){source='';$('status').textContent='';render();}});
+  $('report').addEventListener('input',()=>{if(source&&source!==$('report').value.trimEnd()){source='';$('status').textContent='';render();}});
   function setOutput(k,focus=false){output=k;$('status').textContent='';render();if(focus)$(k+'Tab').focus();}
   ['en','zh'].forEach(k=>{$(k+'Tab').onclick=()=>setOutput(k);$(k+'Tab').onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setOutput(e.key==='Home'?'en':e.key==='End'?'zh':k==='en'?'zh':'en',true);}};});
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(markdown);$('status').textContent=locale[ui].copied;}catch{$('status').textContent=locale[ui].noClipboard;}};
