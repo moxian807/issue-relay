@@ -122,6 +122,9 @@ test('unanswered GitHub fields prompt for the environment in both languages', as
   elements.zhTab.onclick();
   await elements.copy.onclick();
   a.match(exports.copied, /使用的应用版本和设备是什么？/);
-  a.equal(parse('环境：_No response_').env, '');
+  a.equal(parse('### 环境\n\n_No response_').env, '');
+  a.equal(parse('环境：_No response_').env, '_No response_');
+  a.equal(parse('Title: _No response_').title, '_No response_');
+  a.equal(parse('Actual: _No response_').actual, '_No response_');
   a.equal(parse('Actual: Server returned _No response_').actual, 'Server returned _No response_');
 });

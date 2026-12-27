@@ -13,6 +13,7 @@
   const headings=Object.entries(fields).map(([k,v])=>[k,new RegExp('^(?:#{1,6}\\s*)?(?:\\*\\*)?(?:'+v+')(?:\\*\\*)?\\s*(?:[:：]\\s*(?:\\*\\*)?(.*))?$','i')]);
   function parse(raw){
     const found={title:[],steps:[],expected:[],actual:[],env:[]},notes=[];
+    const formFields = new Set();
     let field = '';
     let hasLeadingText = false;
     for (const [index, original] of raw.trim().split(/\r?\n/).entries()) {
@@ -27,6 +28,7 @@
         field = h[0];
         const value = h[1][1]?.trim();
         if (value) found[field].push(value);
+        else if (/^###\s/.test(line)) formFields.add(field);
         continue;
       }
       if(/^#{1,6}\s/.test(line))field='';
@@ -36,10 +38,12 @@
         notes.push(line);
       }
     }
-    // GitHub renders unanswered optional fields with this placeholder.
-    for (const values of Object.values(found)) {
+    for (const [key, values] of Object.entries(found)) {
       while (values.at(-1) === '') values.pop();
-      if (values.length === 1 && values[0] === '_No response_') values.pop();
+      // GitHub form answers appear below a level-three heading.
+      if (formFields.has(key) && values.length === 1 && values[0] === '_No response_') {
+        values.pop();
+      }
     }
     // Only a leading free-text line can supply an implicit title.
     let title = found.title.join(' ');
