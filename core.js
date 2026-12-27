@@ -16,7 +16,12 @@
     let field = '';
     let hasLeadingText = false;
     for (const [index, original] of raw.trim().split(/\r?\n/).entries()) {
-      const line=original.trim();if(!line)continue;
+      const line = original.trim();
+      const multiline = field === 'actual' || field === 'expected' || field === 'env';
+      if (!line) {
+        if (multiline && found[field].length) found[field].push('');
+        continue;
+      }
       const h=headings.map(([k,re])=>[k,line.match(re)]).find(([,m])=>m);
       if (h) {
         field = h[0];
@@ -25,7 +30,7 @@
         continue;
       }
       if(/^#{1,6}\s/.test(line))field='';
-      if (field) found[field].push(line);
+      if (field) found[field].push(multiline ? original : line);
       else {
         if (index === 0) hasLeadingText = true;
         notes.push(line);
@@ -33,6 +38,7 @@
     }
     // GitHub renders unanswered optional fields with this placeholder.
     for (const values of Object.values(found)) {
+      while (values.at(-1) === '') values.pop();
       if (values.length === 1 && values[0] === '_No response_') values.pop();
     }
     // Only a leading free-text line can supply an implicit title.
