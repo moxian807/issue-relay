@@ -41,7 +41,7 @@
     for (const [key, values] of Object.entries(found)) {
       while (values.at(-1) === '') values.pop();
       // GitHub form answers appear below a level-three heading.
-      if (formFields.has(key) && values.length === 1 && values[0] === '_No response_') {
+      if (formFields.has(key) && values.length === 1 && values[0].trim() === '_No response_') {
         values.pop();
       }
     }
