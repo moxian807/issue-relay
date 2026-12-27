@@ -40,8 +40,8 @@
     }
     for (const [key, values] of Object.entries(found)) {
       while (values.at(-1) === '') values.pop();
-      // GitHub form answers appear below a level-three heading.
-      if (formFields.has(key) && values.length === 1 && values[0].trim() === '_No response_') {
+      // Four leading spaces or a tab mark indented Markdown code.
+      if (formFields.has(key) && values.length === 1 && /^ {0,3}_No response_\s*$/.test(values[0])) {
         values.pop();
       }
     }

@@ -125,6 +125,10 @@ test('unanswered GitHub fields prompt for the environment in both languages', as
   a.equal(parse('### 环境\n\n_No response_').env, '');
   a.equal(parse('### 环境\n  _No response_  \n### Steps\n1. Open').env, '');
   a.equal(parse('环境：_No response_').env, '_No response_');
+  for (const indent of ['    ', '\t']) {
+    const code = indent + '_No response_';
+    a.equal(parse('### Actual\n\n' + code).actual, code);
+  }
   a.equal(parse('Title: _No response_').title, '_No response_');
   a.equal(parse('Actual: _No response_').actual, '_No response_');
   a.equal(parse('Actual: Server returned _No response_').actual, 'Server returned _No response_');
