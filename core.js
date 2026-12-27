@@ -31,18 +31,17 @@
         notes.push(line);
       }
     }
-    const compact=k=>found[k].join(' ');
     // Only a leading free-text line can supply an implicit title.
-    let title = compact('title');
+    let title = found.title.join(' ');
     if (!title && hasLeadingText) {
       title = notes.shift().replace(/^#+\s*/, '').slice(0, 140);
     }
     return {
       title,
       steps: found.steps.map(x=>x.replace(/^(?:[-*•]\s+|\d+[.)、]\s*)/,'')),
-      expected: compact('expected'),
-      actual: compact('actual'),
-      env: compact('env'),
+      expected: found.expected.join('\n'),
+      actual: found.actual.join('\n'),
+      env: found.env.join('\n'),
       notes
     };
   }

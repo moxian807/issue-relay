@@ -98,3 +98,17 @@ test('copy and download preserve custom reports in both Markdown languages', asy
     }
   }
 });
+
+test('Markdown keeps separate list items and code fence lines in form answers', async () => {
+  const { elements, exports } = loadApp();
+  const actual = '```text\nError 42\n```';
+  const env = '- Chrome 131\n- macOS 15';
+  elements.report.value = '### What happened?\n' + actual + '\n### Browser, version, and OS\n' + env;
+  elements.triage.onclick();
+  for (const lang of ['en', 'zh']) {
+    elements[lang + 'Tab'].onclick();
+    await elements.copy.onclick();
+    a.ok(exports.copied.includes(actual));
+    a.ok(exports.copied.includes(env));
+  }
+});
