@@ -73,7 +73,17 @@
     let field = '';
     let itemIndent = 0;
     let hasLeadingText = false;
-    const lines = raw.trim().split(/\r?\n/);
+    // Pasted reports can have a common margin. Remove it before testing code indentation.
+    let lines = raw.trimEnd().replace(/^(?:[ \t]*\r?\n)+/, '').split(/\r?\n/);
+    let margin = Infinity;
+    for (const line of lines) {
+      if (/^[ \t]*$/.test(line)) continue;
+      margin = Math.min(margin, columnWidth(line.match(/^[ \t]*/)[0]));
+      if (margin === 0) break;
+    }
+    if (margin >= 4 && Number.isFinite(margin)) {
+      lines = lines.map(line => relativeLine(line, margin));
+    }
     for (let index = 0; index < lines.length; index++) {
       const original = lines[index];
       const line = original.trim();
@@ -149,7 +159,7 @@
     };
   }
   function make(raw,lang){
-    const normalized=raw.trim().replace(/\r\n/g,'\n');const data=parse(normalized);
+    const normalized=raw.trim().replace(/\r\n/g,'\n');const data=parse(raw);
     const sample=Object.values(samples).find(x=>x.raw===normalized);
     return {data:sample?.[lang]?{...data,...sample[lang]}:data, sample:!!sample};
   }

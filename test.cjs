@@ -353,3 +353,21 @@ test('both Markdown exports preserve indented logs without filling missing field
     a.ok(markdown.includes('## ' + expected + '\n\n## ' + actual + '\n' + log + '\n\n## ' + env + '\nChrome\n'));
   }
 });
+
+test('a shared report margin preserves real labels and extra code indentation', async () => {
+  const { elements, exports } = loadApp();
+  for (const margin of ['    ', '\t']) {
+    const raw = [
+      '', margin + 'Actual: Error', '', margin + '    Environment: literal',
+      margin + '预期：OK', margin + 'Environment: Linux'
+    ].join('\r\n');
+    const data = parse(raw);
+    a.equal(data.actual, 'Error\n\n    Environment: literal');
+    a.equal(data.expected, 'OK');
+    a.equal(data.env, 'Linux');
+    elements.report.value = raw;
+    elements.triage.onclick();
+    await elements.copy.onclick();
+    a.ok(exports.copied.includes('## Expected behavior\nOK\n\n## Actual behavior\nError\n\n    Environment: literal\n\n## Environment\nLinux'));
+  }
+});
