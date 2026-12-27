@@ -11,22 +11,41 @@
     env: 'environment|system information|environment details|browser, version, and OS|环境信息|环境|浏览器、版本和操作系统'
   };
   const headings=Object.entries(fields).map(([k,v])=>[k,new RegExp('^(?:#{1,6}\\s*)?(?:\\*\\*)?(?:'+v+')(?:\\*\\*)?\\s*(?:[:：]\\s*(?:\\*\\*)?(.*))?$','i')]);
-  function readFence(lines, start, content, listOutput) {
-    const prefix = content.match(/^ {0,3}(?:[-*+•]|\d+[.)、])[ \t]+/)?.[0] || '';
-    const first = content.slice(prefix.length);
+  function columnWidth(prefix) {
+    let column = 0;
+    for (const char of prefix) {
+      column += char === '\t' ? 4 - column % 4 : 1;
+    }
+    return column;
+  }
+
+  // A tab can cross the item boundary. Preserve any columns beyond it.
+  function relativeLine(line, indent) {
+    if (!indent) return line;
+    const whitespace = line.match(/^[ \t]*/)[0];
+    if (whitespace.length === line.length) return '';
+    const remaining = columnWidth(whitespace) - indent;
+    if (remaining < 0) return null;
+    return ' '.repeat(remaining) + line.slice(whitespace.length);
+  }
+
+  function readFence(lines, start, content, first, indent, listOutput) {
     const opening = first.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
     if (!opening || (opening[1][0] === '`' && opening[2].includes('`'))) return null;
 
     // Steps and notes get fresh list markers on export. Keep only code indentation.
-    const indent = ' '.repeat(prefix.length);
     const block = [listOutput ? first : content];
     let end = start;
     while (end + 1 < lines.length) {
-      const original = lines[++end];
-      const continuation = original.startsWith(indent) ? original.slice(indent.length) : original;
-      block.push(listOutput ? continuation : original);
-      const closing = continuation.match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
-      if (closing && closing[1].startsWith(opening[1])) break;
+      const original = lines[end + 1];
+      const continuation = relativeLine(original, indent);
+      const closing = (continuation ?? original).match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+      const closed = closing && closing[1].startsWith(opening[1]);
+      // Accept an explicit closer, but leave an outdented sibling or field for parse().
+      if (continuation === null && !closed) break;
+      end++;
+      block.push(listOutput ? (continuation ?? original) : original);
+      if (closed) break;
     }
     return { text: block.join('\n'), end };
   }
@@ -35,6 +54,7 @@
     const found={title:[],steps:[],expected:[],actual:[],env:[]},notes=[];
     const formFields = new Set();
     let field = '';
+    let itemIndent = 0;
     let hasLeadingText = false;
     const lines = raw.trim().split(/\r?\n/);
     for (let index = 0; index < lines.length; index++) {
@@ -49,13 +69,25 @@
       let content = original;
       if (heading) {
         field = heading[0];
+        itemIndent = 0;
         content = heading[1][1]?.trim();
         if (!content) {
           if (/^###\s/.test(line)) formFields.add(field);
           continue;
         }
       }
-      const block = readFence(lines, index, content, !field || field === 'steps');
+      // A fence may follow nested markers or start on a continuation line.
+      const prefix = content.match(/^[ \t]*(?:(?:[-*+•]|\d+[.)、])[ \t]+)+/)?.[0];
+      let first = content;
+      if (prefix) {
+        itemIndent = columnWidth(prefix);
+        first = content.slice(prefix.length);
+      } else if (itemIndent) {
+        const continuation = relativeLine(content, itemIndent);
+        if (continuation === null) itemIndent = 0;
+        else first = continuation;
+      }
+      const block = readFence(lines, index, content, first, itemIndent, !field || field === 'steps');
       if (block) {
         const target = field ? found[field] : notes;
         target.push(block.text);

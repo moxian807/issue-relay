@@ -219,3 +219,81 @@ test('copy and download indent fenced step and note continuations in both langua
     a.ok(markdown.includes('- ~~~~text\n  Expected: literal\n  ~~~~\n- More context\n\n## ' + questions));
   }
 });
+
+test('list fences use four-column tab stops, including partial tabs and nested markers', () => {
+  for (const [prefix, indent, extra] of [
+    ['10.\t', ' \t', ''],
+    ['1. ', '\t', ' '],
+    ['-\t', '  \t', ''],
+    ['  10.\t', '\t  \t', ''],
+    ['\t- ', '\t\t', '  ']
+  ]) {
+    const report = [
+      'Steps:', '1. Open', prefix + '~~~~sh', indent + 'echo ok', '',
+      indent + '~~~', indent + 'Actual: literal', indent + '~~~~~',
+      '11. Verify', 'Actual: failed', 'Environment: Chrome'
+    ].join('\n');
+    const data = parse(report);
+    a.deepEqual(data.steps, ['Open', [
+      '~~~~sh', extra + 'echo ok', '', extra + '~~~', extra + 'Actual: literal', extra + '~~~~~'
+    ].join('\n'), 'Verify'], JSON.stringify(prefix));
+    a.equal(data.actual, 'failed');
+    a.equal(data.env, 'Chrome');
+  }
+});
+
+test('unclosed list fences end at the first nonblank line outside the item', () => {
+  const report = [
+    '复现步骤：', '1. 打开', '   - ```sh', '    \techo ok', '', '     环境：日志',
+    '   - 验证', '2. ~~~~text', '   Expected: literal', '  ', '实际：失败', '环境：Chrome'
+  ].join('\n');
+  const data = parse(report);
+  a.deepEqual(data.steps, [
+    '打开', '```sh\n   echo ok\n\n环境：日志', '验证', '~~~~text\nExpected: literal\n'
+  ]);
+  a.equal(data.expected, '');
+  a.equal(data.actual, '失败');
+  a.equal(data.env, 'Chrome');
+  const answer = parse('Actual: - ~~~text\n  log\n### Environment\nLinux');
+  a.equal(answer.actual, '- ~~~text\n  log');
+  a.equal(answer.env, 'Linux');
+});
+
+test('bilingual exports keep tabbed and implicitly ended list blocks inside their items', async () => {
+  const { elements, exports } = loadApp();
+  elements.report.value = [
+    'Title: Logs', 'Steps:', '10.\t~~~~sh', ' \techo ok', '\t~~~~~', '11. Verify',
+    '12. ```log', '    Actual: literal', '13. Retry', 'Actual: failed', 'Environment: Chrome',
+    '## Notes', '-\t~~~text', '\tlog', 'Next note'
+  ].join('\n');
+  elements.triage.onclick();
+  for (const lang of ['en', 'zh']) {
+    elements[lang + 'Tab'].onclick();
+    await elements.copy.onclick();
+    elements.download.onclick();
+    const markdown = await exports.download.text();
+    a.equal(markdown, exports.copied);
+    a.ok(markdown.includes('1. ~~~~sh\n   echo ok\n   ~~~~~\n2. Verify\n3. ```log\n   Actual: literal\n4. Retry\n\n## '));
+    a.ok(markdown.includes('- ~~~text\n  log\n- Next note\n\n## '));
+    a.ok(markdown.includes(lang === 'en' ? '## Environment\nChrome' : '## 环境\nChrome'));
+    a.ok(markdown.includes(lang === 'en' ? '## Actual behavior\nfailed' : '## 实际行为\nfailed'));
+  }
+});
+
+test('a less-indented matching closer is not reinterpreted as a new opener', () => {
+  const report = 'Steps:\n1. ~~~\n   code\n~~~\n2. Verify\nEnvironment: Chrome';
+  a.deepEqual(parse(report).steps, ['~~~\ncode\n~~~', 'Verify']);
+  a.equal(parse(report).env, 'Chrome');
+});
+
+test('nested markers and continuation fences use their enclosing item boundary', () => {
+  for (const opening of ['1. - ~~~~sh', '1. Run\n   - ~~~~sh', '10. Run\n\n\t~~~~sh']) {
+    const data = parse(['Steps:', opening, '     Actual: literal', '', '2. Verify', 'Actual: failed'].join('\n'));
+    a.equal(data.actual, 'failed');
+    a.equal(data.steps.at(-1), 'Verify');
+    a.match(data.steps.at(-2), /^~~~~sh\n *Actual: literal\n$/);
+  }
+  const standalone = parse('Steps:\n1. Run\n~~~sh\n2. Verify\nActual: literal');
+  a.equal(standalone.actual, '');
+  a.equal(standalone.steps[1], '~~~sh\n2. Verify\nActual: literal');
+});
