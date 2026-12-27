@@ -3,3 +3,98 @@ test('English sample extracts details and has a Chinese counterpart',()=>{const 
 test('Chinese sample extracts details and has an English counterpart',()=>{a.match(make(samples.theme.raw,'en').data.title,/disappears/);a.match(make(samples.theme.raw,'zh').data.env,/iOS 18/);});
 test('custom text is not translated or invented',()=>{const s='## Title\nExport button hidden\n\n**Steps to reproduce:**\n- Open reports\n2. Click Export\n\nActual: Blank page';const x=make(s,'zh');a.equal(x.sample,false);a.equal(x.data.title,'Export button hidden');a.deepEqual(x.data.steps,['Open reports','Click Export']);a.equal(x.data.expected,'');a.equal(x.data.actual,'Blank page');});
 test('free text and unknown headings are retained',()=>{a.deepEqual(parse('Random problem\n## Notes\nContext A').notes,['## Notes','Context A']);});
+
+const englishReport = `### What happened?
+Export failed.
+### Steps
+1. Open reports
+2. Export
+### Expected
+CSV downloads.
+### Browser, version, and OS
+Chrome 131, macOS 15
+### Logs
+Error 42`;
+
+const chineseReport = `**问题标题：** 导出失败
+### 发生了什么？
+页面空白。
+复现步骤：
+1、打开报表
+2、点击导出
+预期结果：下载 CSV。
+浏览器、版本和操作系统：Safari 18，iOS 18`;
+
+test('GitHub form questions are fields and later notes cannot become the title', () => {
+  a.deepEqual(parse(englishReport), {
+    title: '', actual: 'Export failed.', steps: ['Open reports', 'Export'],
+    expected: 'CSV downloads.', env: 'Chrome 131, macOS 15',
+    notes: ['### Logs', 'Error 42']
+  });
+});
+
+test('Chinese form fields support bold labels and full-width punctuation', () => {
+  a.deepEqual(parse(chineseReport), {
+    title: '导出失败', actual: '页面空白。', steps: ['打开报表', '点击导出'],
+    expected: '下载 CSV。', env: 'Safari 18，iOS 18', notes: []
+  });
+});
+
+test('leading titles and inline question labels work in both languages', () => {
+  const report = parse('# Export error\nWhat happened?: Timeout\nBrowser, version, and OS: Firefox 130, Linux');
+  a.equal(report.title, 'Export error');
+  a.equal(report.actual, 'Timeout');
+  a.equal(report.env, 'Firefox 130, Linux');
+  a.equal(parse('Issue title: Export error\nActual: Timeout').title, 'Export error');
+  a.equal(parse('发生了什么？\n超时').title, '');
+  a.equal(parse('实际发生了什么？\n超时').actual, '超时');
+});
+
+// Exercise the same Markdown that the app sends to the clipboard and Blob.
+function loadApp() {
+  const elements = {};
+  const element = () => ({
+    append() {}, replaceChildren() {}, setAttribute() {}, addEventListener() {}, click() {}
+  });
+  const document = {
+    documentElement: {},
+    getElementById: id => elements[id] ??= element(),
+    createElement: element
+  };
+  document.getElementById('sample').value = 'export';
+  const exports = {};
+  const script = require('node:fs').readFileSync(require.resolve('./app.js'), 'utf8');
+  require('node:vm').runInNewContext(script, {
+    window: { IssueRelay: require('./core.js') }, document, Blob,
+    navigator: { clipboard: { writeText(text) { exports.copied = text; } } },
+    URL: { createObjectURL(blob) { exports.download = blob; return 'blob:test'; } },
+    setTimeout() {}
+  });
+  return { elements, exports };
+}
+
+test('copy and download preserve custom reports in both Markdown languages', async () => {
+  const { elements, exports } = loadApp();
+  for (const report of [englishReport, chineseReport]) {
+    elements.report.value = report;
+    elements.triage.onclick();
+    for (const lang of ['zh', 'en']) {
+      elements[lang + 'Tab'].onclick();
+      await elements.copy.onclick();
+      elements.download.onclick();
+      const markdown = await exports.download.text();
+      a.equal(markdown, exports.copied);
+      const data = parse(report);
+      const headings = lang === 'zh'
+        ? ['问题概述', '复现步骤', '预期行为', '实际行为', '环境']
+        : ['Issue summary', 'Steps to reproduce', 'Expected behavior', 'Actual behavior', 'Environment'];
+      const title = data.title || (lang === 'zh' ? '未提供' : 'Not provided');
+      const steps = data.steps.map((step, index) => (index + 1) + '. ' + step).join('\n');
+      const values = [title, steps, data.expected, data.actual, data.env];
+      headings.forEach((heading, index) => {
+        a.ok(markdown.includes('## ' + heading + '\n' + values[index] + '\n'), heading);
+      });
+      for (const note of data.notes) a.ok(markdown.includes(note));
+    }
+  }
+});
