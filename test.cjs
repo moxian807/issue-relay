@@ -112,3 +112,16 @@ test('Markdown keeps separate list items and code fence lines in form answers', 
     a.ok(exports.copied.includes(env));
   }
 });
+
+test('unanswered GitHub fields prompt for the environment in both languages', async () => {
+  const { elements, exports } = loadApp();
+  elements.report.value = '### Browser, version, and OS\n_No response_';
+  elements.triage.onclick();
+  await elements.copy.onclick();
+  a.match(exports.copied, /Which app, version, and device were used\?/);
+  elements.zhTab.onclick();
+  await elements.copy.onclick();
+  a.match(exports.copied, /使用的应用版本和设备是什么？/);
+  a.equal(parse('环境：_No response_').env, '');
+  a.equal(parse('Actual: Server returned _No response_').actual, 'Server returned _No response_');
+});

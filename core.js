@@ -31,6 +31,10 @@
         notes.push(line);
       }
     }
+    // GitHub renders unanswered optional fields with this placeholder.
+    for (const values of Object.values(found)) {
+      if (values.length === 1 && values[0] === '_No response_') values.pop();
+    }
     // Only a leading free-text line can supply an implicit title.
     let title = found.title.join(' ');
     if (!title && hasLeadingText) {
