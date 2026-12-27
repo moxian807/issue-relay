@@ -133,3 +133,46 @@ test('unanswered GitHub fields prompt for the environment in both languages', as
   a.equal(parse('Actual: _No response_').actual, '_No response_');
   a.equal(parse('Actual: Server returned _No response_').actual, 'Server returned _No response_');
 });
+
+test('a fenced log line cannot start the Expected field', () => {
+  const block = '```text\nExpected: A log line\n```';
+  const report = '### What happened?\n' + block + '\n### Browser, version, and OS\nChrome 131';
+  a.deepEqual(parse(report), {
+    title: '', steps: [], expected: '', actual: block, env: 'Chrome 131', notes: []
+  });
+});
+
+test('only a matching fence closes a block and restores bilingual headings', () => {
+  for (const marker of ['`', '~']) {
+    const fence = marker.repeat(4);
+    const block = [
+      '  ' + fence + 'text', '### 环境', '  原文', '', '# Log',
+      marker.repeat(3), '标题：日志', marker === '~' ? '```' : '~~~',
+      '### Steps', fence + ' trailing text', '预期：日志', '  ' + fence + marker
+    ].join('\n');
+    const report = ['### 发生了什么？', block, 'Steps: 1. Open', '预期：成功', '环境：Chrome'].join('\r\n');
+    a.deepEqual(parse(report), {
+      title: '', steps: ['Open'], expected: '成功', actual: block, env: 'Chrome', notes: []
+    });
+  }
+});
+
+test('unclosed fences keep the remaining lines in the current answer', () => {
+  for (const fence of ['```', '~~~']) {
+    const block = fence + 'log\n### Actual\n标题：日志\nEnvironment: Linux';
+    const data = parse('预期行为：\n' + block);
+    a.equal(data.expected, block);
+    a.equal(data.title, '');
+    a.equal(data.actual, '');
+    a.equal(data.env, '');
+  }
+});
+
+test('standalone code stays in notes and code in steps stays together', () => {
+  const block = '~~~\n# Header\n1. Expected: literal\n~~~';
+  const data = parse(block + '\n### Steps\n' + block + '\nActual: timeout');
+  a.deepEqual(data.notes, [block]);
+  a.equal(data.title, '');
+  a.deepEqual(data.steps, [block]);
+  a.equal(data.actual, 'timeout');
+});

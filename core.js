@@ -16,7 +16,23 @@
     const formFields = new Set();
     let field = '';
     let hasLeadingText = false;
-    for (const [index, original] of raw.trim().split(/\r?\n/).entries()) {
+    const lines = raw.trim().split(/\r?\n/);
+    for (let index = 0; index < lines.length; index++) {
+      const original = lines[index];
+      // Keep a fenced block as one value, including headings and blank lines.
+      const opening = original.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (opening && (opening[1][0] === '~' || !opening[2].includes('`'))) {
+        const marker = opening[1];
+        const start = index;
+        while (index + 1 < lines.length) {
+          index++;
+          const closing = lines[index].match(/^ {0,3}(`{3,}|~{3,})[ \t]*$/);
+          if (closing && closing[1].startsWith(marker)) break;
+        }
+        const target = field ? found[field] : notes;
+        target.push(lines.slice(start, index + 1).join('\n'));
+        continue;
+      }
       const line = original.trim();
       const multiline = field === 'actual' || field === 'expected' || field === 'env';
       if (!line) {
