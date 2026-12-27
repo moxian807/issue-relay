@@ -387,3 +387,20 @@ test('a lightly indented leading fence aligns with the exported note body and cl
   await elements.copy.onclick();
   a.ok(exports.copied.includes('- ~~~sh\n  echo ok\n  ~~~\n\n## Follow-up questions'));
 });
+
+test('leading delimiters and list markers keep their original column boundaries', () => {
+  for (const report of [
+    '    ~~~py\n    log\n    ~~~\nActual: Failed',
+    '  - ~~~sh\n    echo ok\n  Actual: Failed'
+  ]) {
+    a.equal(parse(report).actual, 'Failed');
+  }
+});
+
+test('leading fenced notes remove only the indentation shared with the opener', async () => {
+  const { elements, exports } = loadApp();
+  elements.report.value = '  ~~~py\n  if ok:\n      run()\n  ~~~\nActual: Failed';
+  elements.triage.onclick();
+  await elements.copy.onclick();
+  a.ok(exports.copied.includes('- ~~~py\n  if ok:\n      run()\n  ~~~\n\n## Follow-up questions'));
+});

@@ -44,9 +44,8 @@
     if (marker[0] === '`' && opening[3].includes('`')) return null;
 
     // Steps and notes get fresh list markers on export. Keep only code indentation.
-    // Re-numbering changes tab stops. Normalize only the fence delimiters.
-    const opener = ' '.repeat(openingIndent) + first.slice(opening[1].length);
-    const block = [listOutput ? opener : content];
+    // Exported list markers provide their own indentation for the entire fence.
+    const block = [listOutput ? first.trimStart() : content];
     let end = start;
     while (end + 1 < lines.length) {
       const original = lines[end + 1];
@@ -58,11 +57,18 @@
       if (continuation === null && !closed) break;
       end++;
       if (closed) {
-        const closer = ' '.repeat(closingIndent) + (continuation ?? original).slice(closing[1].length);
+        const padding = ' '.repeat(Math.max(0, closingIndent - openingIndent));
+        const closer = padding + (continuation ?? original).slice(closing[1].length);
         block.push(listOutput ? closer : original);
         break;
       }
-      block.push(listOutput ? continuation : original);
+      if (listOutput && openingIndent) {
+        // Markdown removes up to the opener's indentation from each code line.
+        const spaces = continuation.match(/^ */)[0].length;
+        block.push(continuation.slice(Math.min(spaces, openingIndent)));
+      } else {
+        block.push(listOutput ? continuation : original);
+      }
     }
     return { text: block.join('\n'), end };
   }
@@ -84,8 +90,6 @@
     if (margin >= 4 && Number.isFinite(margin)) {
       lines = lines.map(line => relativeLine(line, margin));
     }
-    // Restore first-line trimming after measuring the shared margin.
-    lines[0] = lines[0].trimStart();
     for (let index = 0; index < lines.length; index++) {
       const original = lines[index];
       const line = original.trim();
